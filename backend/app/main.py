@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.routers import auth, graph, ingest, notes, session
+from app.routers import auth, graph, ingest, notes, session, topics
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("astriq")
@@ -32,6 +32,7 @@ app.include_router(notes.router)
 app.include_router(ingest.router)
 app.include_router(graph.router)
 app.include_router(session.router)
+app.include_router(topics.router)
 
 
 @app.get("/")

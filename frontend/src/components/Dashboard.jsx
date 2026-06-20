@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { useTopic } from "../lib/TopicContext.jsx";
 import KnowledgeGraph from "./KnowledgeGraph.jsx";
 
 function MetricCard({ label, value }) {
@@ -12,19 +13,22 @@ function MetricCard({ label, value }) {
   );
 }
 
-export default function Dashboard() {
+export default function Dashboard({ refreshKey }) {
+  const { currentTopicId } = useTopic();
   const [concepts, setConcepts] = useState([]);
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    Promise.all([api.getGraph(), api.listNotes()]).then(([graph, notesRes]) => {
+    if (!currentTopicId) return;
+    setLoading(true);
+    Promise.all([api.getGraph(currentTopicId), api.listNotes(currentTopicId)]).then(([graph, notesRes]) => {
       setConcepts(graph.concepts || []);
       setNotes(notesRes || []);
       setLoading(false);
     });
-  }, []);
+  }, [currentTopicId, refreshKey]);
 
   const dueConcepts = useMemo(() => {
     const now = new Date();
@@ -44,7 +48,11 @@ export default function Dashboard() {
 
       <div>
         <h2 className="mb-2 text-sm font-medium text-slate-500">Knowledge graph</h2>
-        <KnowledgeGraph compact onSelectConcept={(c) => navigate("/graph", { state: { conceptId: c.id } })} />
+        <KnowledgeGraph
+          compact
+          refreshKey={refreshKey}
+          onSelectConcept={(c) => navigate("/graph", { state: { conceptId: c.id } })}
+        />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white">

@@ -13,3 +13,4 @@ httpx==0.28.1
 python-multipart==0.0.20
 pydantic-settings==2.11.0
 PyJWT[crypto]==2.13.0
+sympy==1.14.0

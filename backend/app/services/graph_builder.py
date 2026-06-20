@@ -1,4 +1,5 @@
 import logging
+import time
 from itertools import combinations
 
 import numpy as np
@@ -10,6 +11,7 @@ from app.services.embeddings import embed
 logger = logging.getLogger("astriq.graph_builder")
 
 SIMILARITY_THRESHOLD = 0.75
+CHUNK_EXTRACTION_DELAY_SECONDS = 2
 
 
 def _cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -20,15 +22,19 @@ def _cosine_similarity(a: list[float], b: list[float]) -> float:
     return float(np.dot(a_arr, b_arr) / denom)
 
 
-def extract_concepts_from_note(note_id: str, user_id: str) -> None:
+def extract_concepts_from_note(note_id: str, user_id: str, topic_id: str) -> None:
     chunks_res = supabase.table("chunks").select("*").eq("note_id", note_id).execute()
     chunks = chunks_res.data or []
 
-    existing_res = supabase.table("concepts").select("id, name").eq("user_id", user_id).execute()
+    existing_res = (
+        supabase.table("concepts").select("id, name").eq("user_id", user_id).eq("topic_id", topic_id).execute()
+    )
     existing_by_name = {c["name"].strip().lower(): c["id"] for c in existing_res.data or []}
     linked_count = 0
 
-    for chunk in chunks:
+    for i, chunk in enumerate(chunks):
+        if i > 0:
+            time.sleep(CHUNK_EXTRACTION_DELAY_SECONDS)
         extracted = llm.extract_concepts(chunk["content"])
         for item in extracted:
             name = item.get("name", "").strip()
@@ -41,7 +47,7 @@ def extract_concepts_from_note(note_id: str, user_id: str) -> None:
             if concept_id is None:
                 insert_res = (
                     supabase.table("concepts")
-                    .insert({"user_id": user_id, "name": name, "description": description})
+                    .insert({"user_id": user_id, "topic_id": topic_id, "name": name, "description": description})
                     .execute()
                 )
                 concept_id = insert_res.data[0]["id"]
@@ -55,8 +61,14 @@ def extract_concepts_from_note(note_id: str, user_id: str) -> None:
     logger.info("Linked %d concept(s) to note %s", linked_count, note_id)
 
 
-def build_links(user_id: str) -> None:
-    concepts_res = supabase.table("concepts").select("id, name, description").eq("user_id", user_id).execute()
+def build_links(user_id: str, topic_id: str) -> None:
+    concepts_res = (
+        supabase.table("concepts")
+        .select("id, name, description")
+        .eq("user_id", user_id)
+        .eq("topic_id", topic_id)
+        .execute()
+    )
     concepts = concepts_res.data or []
     if len(concepts) < 2:
         return

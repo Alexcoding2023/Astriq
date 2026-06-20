@@ -8,10 +8,21 @@ create table profiles (
   created_at timestamp default now()
 );
 
+-- Topics: separate graphs/workspaces within a user's account
+create table topics (
+  id uuid primary key default gen_random_uuid(),
+  user_id text references profiles(id),
+  name text not null,
+  outline text,
+  outline_updated_at timestamp,
+  created_at timestamp default now()
+);
+
 -- Raw notes
 create table notes (
   id uuid primary key default gen_random_uuid(),
   user_id text references profiles(id),
+  topic_id uuid references topics(id) on delete cascade,
   title text,
   content text,
   source_type text, -- 'text' | 'pdf' | 'audio' | 'youtube'
@@ -33,6 +44,7 @@ create table chunks (
 create table concepts (
   id uuid primary key default gen_random_uuid(),
   user_id text references profiles(id),
+  topic_id uuid references topics(id) on delete cascade,
   name text,
   description text,
   confidence_score float default 0.5,
@@ -63,7 +75,7 @@ create table concept_notes (
 create table sessions (
   id uuid primary key default gen_random_uuid(),
   user_id text references profiles(id),
-  concept_id uuid references concepts(id),
+  concept_id uuid references concepts(id) on delete cascade,
   messages jsonb default '[]',
   confidence_before float,
   confidence_after float,
@@ -80,6 +92,7 @@ create index on chunks using ivfflat (embedding vector_cosine_ops);
 -- every table default-deny for anyone using a non-service key (e.g. if the
 -- publishable/anon key were ever exposed or used directly against Supabase).
 alter table profiles enable row level security;
+alter table topics enable row level security;
 alter table notes enable row level security;
 alter table chunks enable row level security;
 alter table concepts enable row level security;

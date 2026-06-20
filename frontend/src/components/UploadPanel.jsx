@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { api } from "../lib/api";
+import { useTopic } from "../lib/TopicContext.jsx";
 
 const TABS = ["Text", "PDF", "Audio", "YouTube"];
 
 export default function UploadPanel({ onIngested }) {
+  const { refreshTopics, selectTopic } = useTopic();
   const [tab, setTab] = useState("Text");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [lastTopic, setLastTopic] = useState(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -15,11 +18,17 @@ export default function UploadPanel({ onIngested }) {
   async function runIngest(task) {
     setBusy(true);
     setError(null);
+    setLastTopic(null);
     try {
       const note = await task();
       setTitle("");
       setContent("");
       setYoutubeUrl("");
+      if (note.topic) {
+        if (note.topic.is_new) await refreshTopics();
+        selectTopic(note.topic.id);
+        setLastTopic(note.topic);
+      }
       onIngested?.(note);
     } catch (err) {
       setError(err.message);
@@ -30,6 +39,7 @@ export default function UploadPanel({ onIngested }) {
 
   return (
     <div className="rounded-xl bg-white p-6 shadow">
+      <p className="mb-3 text-xs text-slate-400">The AI sorts each note into the right topic automatically.</p>
       <div className="mb-4 flex gap-2 border-b border-slate-200">
         {TABS.map((t) => (
           <button
@@ -102,6 +112,12 @@ export default function UploadPanel({ onIngested }) {
         </div>
       )}
 
+      {lastTopic && (
+        <p className="mt-3 text-sm text-emerald-600">
+          Sorted into <span className="font-medium">{lastTopic.name}</span>
+          {lastTopic.is_new ? " (new topic)" : ""}.
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
     </div>
   );

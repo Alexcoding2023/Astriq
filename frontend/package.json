@@ -10,10 +10,16 @@
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.61.8",
+    "@tailwindcss/typography": "^0.5.20",
+    "d3-force": "^3.0.0",
+    "katex": "^0.17.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^6.26.2",
-    "reactflow": "^11.11.4"
+    "reactflow": "^11.11.4",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

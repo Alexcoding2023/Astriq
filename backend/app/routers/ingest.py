@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.database import supabase
 from app.routers.auth import get_current_user
-from app.services import graph_builder, parser, transcriber
+from app.services import graph_builder, llm, parser, transcriber
 from app.services.embeddings import embed_batch
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
@@ -22,13 +22,44 @@ class YoutubeIngest(BaseModel):
     title: Optional[str] = None
 
 
-def _store_note_and_chunks(user_id: str, title: str, content: str, source_type: str, source_url: str | None, chunks: list[str]) -> dict:
+def _resolve_topic(user_id: str, content: str) -> dict:
+    """Asks the LLM which topic this content belongs to, matching an existing
+    topic by name or creating a new one if nothing fits."""
+    topics_res = supabase.table("topics").select("id, name").eq("user_id", user_id).execute()
+    existing_topics = topics_res.data or []
+    existing_names = [t["name"] for t in existing_topics]
+
+    classification = llm.classify_topic(content, existing_names)
+    topic_name = (classification.get("topic_name") or "General").strip()
+
+    match = next((t for t in existing_topics if t["name"].strip().lower() == topic_name.lower()), None)
+    if match:
+        return {"id": match["id"], "name": match["name"], "is_new": False}
+
+    insert_res = supabase.table("topics").insert({"user_id": user_id, "name": topic_name}).execute()
+    new_topic = insert_res.data[0]
+    logger.info("Created new topic '%s' for user %s", topic_name, user_id)
+    return {"id": new_topic["id"], "name": new_topic["name"], "is_new": True}
+
+
+def _store_note_and_chunks(
+    user_id: str,
+    title: str,
+    content: str,
+    source_type: str,
+    source_url: str | None,
+    chunks: list[str],
+) -> dict:
     try:
+        topic = _resolve_topic(user_id, content)
+        topic_id = topic["id"]
+
         note_res = (
             supabase.table("notes")
             .insert(
                 {
                     "user_id": user_id,
+                    "topic_id": topic_id,
                     "title": title,
                     "content": content,
                     "source_type": source_type,
@@ -47,13 +78,13 @@ def _store_note_and_chunks(user_id: str, title: str, content: str, source_type: 
             ]
             supabase.table("chunks").insert(rows).execute()
 
-        graph_builder.extract_concepts_from_note(note["id"], user_id)
-        graph_builder.build_links(user_id)
+        graph_builder.extract_concepts_from_note(note["id"], user_id, topic_id)
+        graph_builder.build_links(user_id, topic_id)
     except Exception:
         logger.exception("Failed to process note for user %s", user_id)
         raise HTTPException(status_code=502, detail="Failed to process note. Please try again.")
 
-    return note
+    return {**note, "topic": topic}
 
 
 @router.post("/text")

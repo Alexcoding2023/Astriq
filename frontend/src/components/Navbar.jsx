@@ -1,10 +1,13 @@
 import { NavLink } from "react-router-dom";
 import { useClerk, useUser } from "@clerk/clerk-react";
+import TopicSwitcher from "./TopicSwitcher.jsx";
 
 const links = [
   { to: "/", label: "Dashboard" },
   { to: "/graph", label: "Graph" },
+  { to: "/outline", label: "Outline" },
   { to: "/study", label: "Study" },
+  { to: "/chat", label: "Chat" },
 ];
 
 export default function Navbar() {
@@ -28,6 +31,7 @@ export default function Navbar() {
             </NavLink>
           ))}
         </div>
+        <TopicSwitcher />
       </div>
       <div className="flex items-center gap-4">
         {user && (

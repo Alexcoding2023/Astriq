@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
+import MathMessage from "./MathMessage.jsx";
 
 export default function SessionView({ conceptId, onClose }) {
   const [sessionId, setSessionId] = useState(null);
@@ -56,7 +57,7 @@ export default function SessionView({ conceptId, onClose }) {
                 m.role === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-900"
               }`}
             >
-              {m.content}
+              <MathMessage content={m.content} invert={m.role === "user"} />
             </div>
           </div>
         ))}
